@@ -1,0 +1,39 @@
+{
+  "name": "prospect-intelligence",
+  "version": "0.1.0",
+  "description": "Inteligencia comercial: descubrimiento, análisis y priorización de prospectos",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "search": "tsx scripts/search.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Robertopedrinaci/ClaudeCode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Robertopedrinaci/ClaudeCode/issues"
+  },
+  "homepage": "https://github.com/Robertopedrinaci/ClaudeCode#readme",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
+    "better-sqlite3": "^13.2.0",
+    "cheerio": "^1.2.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}
