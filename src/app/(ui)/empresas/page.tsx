@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApi } from "@/lib/ui/hooks";
 import type { CompanyList, Stats } from "@/lib/ui/types";
 import { Empty, ErrorBox, PageHead, Score, StageBadge } from "@/components/ui";
@@ -13,6 +13,7 @@ const COLS: [string, string][] = [["name", "Empresa"], ["location", "Ubicación"
 
 export default function Companies() {
   const [f, setF] = useState(empty);
+  useEffect(() => { const q = new URLSearchParams(window.location.search); const n = q.get("niche"), l = q.get("location"); if (n || l) setF((x) => ({ ...x, niche: n ?? "", location: l ?? "" })); }, []);
   const [sort, setSort] = useState("score"); const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const qs = new URLSearchParams({ sort, order, page: String(page), pageSize: "25" });

@@ -10,7 +10,7 @@ export default function Dashboard() {
   const { data: s, error, loading } = useApi<Stats>("/api/stats");
   return (
     <>
-      <PageHead title="Panel" sub="Estado del mercado analizado y del pipeline" actions={<Link href="/busquedas" className="btn primary">Nueva búsqueda</Link>} />
+      <PageHead title="Panel" sub="Estado del mercado analizado y del pipeline" actions={<><a href="/api/export/dashboard" className="btn" style={{ marginRight: 8 }}>Exportar HTML</a><Link href="/busquedas" className="btn primary">Nueva búsqueda</Link></>} />
       {error && <ErrorBox error={error} />}
       {loading && !s && <div className="muted">Cargando…</div>}
       {s && s.companies === 0 && <div className="panel"><Empty title="Aún no hay empresas">Lanza una búsqueda (nicho + ubicación) para empezar. <Link className="link" href="/busquedas">Ir a búsquedas</Link></Empty></div>}
@@ -22,7 +22,7 @@ export default function Dashboard() {
             <Kpi l="Oportunidades prioritarias" v={s.priority} />
             <Kpi l="En pipeline activo" v={s.pipeline.filter((p) => !["nueva", "analizada", "ganada", "perdida"].includes(p.stage)).reduce((a, p) => a + p.count, 0)} />
           </div>
-          <div className="grid g2" style={{ marginBottom: 12 }}>
+          <div className="grid g2 top" style={{ marginBottom: 12 }}>
             <section className="panel"><header><h2>Distribución de puntuaciones</h2></header><div className="body">
               <Bars rows={s.scoreDistribution.map((d) => ({ label: d.bucket, value: d.count }))} empty="Sin empresas analizadas." /></div></section>
             <section className="panel"><header><h2>Estado del pipeline</h2></header><div className="body">

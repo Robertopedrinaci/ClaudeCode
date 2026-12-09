@@ -14,7 +14,7 @@ export function renderReportPdf(r: ReportContent): Promise<Buffer> {
     const W = doc.page.width - 112;
     const T = (s: string) => ASCII_FIX(s);
     const ensure = (h: number) => { if (doc.y + h > doc.page.height - 70) doc.addPage(); };
-    const h2 = (t: string) => { ensure(60); doc.moveDown(1.2).font("Helvetica-Bold").fontSize(13).fillColor(INK).text(T(t)); doc.moveTo(56, doc.y + 3).lineTo(56 + W, doc.y + 3).strokeColor(LINE).lineWidth(1).stroke(); doc.moveDown(0.7); };
+    const h2 = (t: string) => { ensure(110); doc.moveDown(1.2).font("Helvetica-Bold").fontSize(13).fillColor(INK).text(T(t)); doc.moveTo(56, doc.y + 3).lineTo(56 + W, doc.y + 3).strokeColor(LINE).lineWidth(1).stroke(); doc.moveDown(0.7); };
     const p = (t: string, o: { color?: string; size?: number; bold?: boolean } = {}) => doc.font(o.bold ? "Helvetica-Bold" : "Helvetica").fontSize(o.size ?? 10).fillColor(o.color ?? INK).text(T(t), { width: W, lineGap: 2 });
     const label = (t: string) => doc.font("Helvetica-Bold").fontSize(8).fillColor(MUTED).text(T(t.toUpperCase()), { width: W, characterSpacing: 0.6 });
     const bullets = (items: string[]) => items.forEach((i) => { ensure(24); doc.font("Helvetica").fontSize(10).fillColor(INK).text(`•  ${T(i)}`, { width: W, indent: 0, lineGap: 2 }); });

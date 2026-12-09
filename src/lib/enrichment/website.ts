@@ -36,7 +36,7 @@ const CRM_MKT: Array<[string, RegExp]> = [
 const CTA_RE = /(contact|llama|llámanos|reserva|cita|presupuesto|solicit|pide|escr[ií]be|whatsapp|book|call|quote|appointment|consulta|pedir|comprar|suscr|infórmate|información)/i;
 
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
-const BAD_EMAIL = /(\.(png|jpe?g|gif|webp|svg|css|js)$|^(example|test|sentry|wixpress|user|your|name|email)@|@(example|sentry|wixpress|domain|email)\.|u00)/i;
+const BAD_EMAIL = /(\.(png|jpe?g|gif|webp|svg|css|js)$|^(example|test|sentry|wixpress|user|your|name|email)@|@(example|sentry|wixpress|domain|email)\.|u00|@(mi|tu|su)?(empresa|dominio|correo|negocio|web|sitio)\.[a-z]+$|^(tu|su|mi)?(nombre|correo|email|empresa)@|@(yourdomain|yourcompany|company|domain|email|tudominio|midominio)\.)/i;
 
 function normUrl(u: string) { return /^https?:\/\//i.test(u) ? u : `https://${u}`; }
 

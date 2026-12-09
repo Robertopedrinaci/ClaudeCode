@@ -31,7 +31,7 @@ export default function CompanyPage({ params }: { params: Promise<{ id: string }
       <PageHead title={c.name} sub={[c.niche, c.city].filter(Boolean).join(" · ")}
         actions={<><StageBadge stage={c.stage} /> <button className="btn" onClick={analyze} disabled={busy} style={{ marginLeft: 8 }}>{busy ? "Analizando…" : c.opportunities.length || s ? "Reanalizar" : "Analizar"}</button></>} />
       {err && <div className="error">{err}</div>}
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 320px", gap: 12, alignItems: "start" }}>
+      <div className="detail">
         <div className="grid">
           <section className="panel"><header><h2>Resumen del análisis</h2></header>
             <div className="body">{c.summary ? <p style={{ margin: 0 }}>{c.summary}</p> : <span className="muted">Esta empresa todavía no ha sido analizada.</span>}

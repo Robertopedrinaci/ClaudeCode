@@ -41,9 +41,9 @@ export default function Searches() {
           <table className="t"><thead><tr><th>Fecha</th><th>Búsqueda</th><th>Estado</th><th>Fuente</th><th className="r">Encontradas</th><th className="r">Analizadas</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.id}><td className="muted">{fmtDate(r.createdAt)}</td><td><b>{r.niche}</b> · {r.location}</td>
-                <td><span className={`badge ${r.status === "failed" ? "danger" : r.status === "completed" ? "ok" : "accent"}`}>{r.status}</span>{r.error && <div className="muted">{r.error}</div>}{r.notes?.length ? <details className="muted"><summary>Notas ({r.notes.length})</summary>{r.notes.map((n, i) => <div key={i}>{n}</div>)}</details> : null}</td>
-                <td>{r.provider ?? "—"}</td><td className="r num">{r.found ?? "—"}</td><td className="r num">{r.analyzed ?? "—"}</td>
-                <td className="r"><Link className="link" href="/empresas">Ver empresas</Link></td></tr>))}</tbody></table>}
+                <td><span className={`badge ${r.status === "failed" ? "danger" : r.status === "completed" ? "ok" : "accent"}`}>{({ completed: "Completada", running: "En curso", pending: "En cola", failed: "Fallida" } as Record<string, string>)[r.status] ?? r.status}</span>{r.error && <div className="muted">{r.error}</div>}{r.notes?.length ? <details className="muted"><summary>Notas ({r.notes.length})</summary>{r.notes.map((n, i) => <div key={i}>{n}</div>)}</details> : null}</td>
+                <td>{r.provider === "osm" ? "OpenStreetMap" : r.provider === "google" ? "Google Places" : r.provider ?? "—"}</td><td className="r num">{r.found ?? "—"}</td><td className="r num">{r.analyzed ?? "—"}</td>
+                <td className="r"><Link className="link" href={`/empresas?niche=${encodeURIComponent(r.niche)}&location=${encodeURIComponent(r.location)}`}>Ver empresas</Link></td></tr>))}</tbody></table>}
       </section>
     </>
   );
