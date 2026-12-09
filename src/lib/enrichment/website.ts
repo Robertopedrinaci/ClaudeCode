@@ -40,12 +40,13 @@ const BAD_EMAIL = /(\.(png|jpe?g|gif|webp|svg|css|js)$|^(example|test|sentry|wix
 
 function normUrl(u: string) { return /^https?:\/\//i.test(u) ? u : `https://${u}`; }
 
-async function fetchHtml(url: string): Promise<{ html: string; status: number; finalUrl: string; ms: number; bytes: number } | { error: string }> {
+type FetchErr = { error: string; httpStatus?: number };
+async function fetchHtml(url: string): Promise<{ html: string; status: number; finalUrl: string; ms: number; bytes: number } | FetchErr> {
   const t0 = Date.now();
   try {
     const res = await fetchWithTimeout(url, { headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "es,en;q=0.8" }, redirect: "follow" });
     const ct = res.headers.get("content-type") || "";
-    if (!res.ok) return { error: `HTTP ${res.status}` };
+    if (!res.ok) return { error: `HTTP ${res.status}`, httpStatus: res.status };
     if (ct && !/html|xml/i.test(ct)) return { error: `Contenido no HTML (${ct})` };
     const buf = Buffer.from(await res.arrayBuffer());
     return { html: buf.subarray(0, MAX_BYTES).toString("utf8"), status: res.status, finalUrl: res.url || url, ms: Date.now() - t0, bytes: buf.length };
@@ -93,7 +94,6 @@ export function parsePage(html: string, baseUrl: string): PageParse {
     const $f = $(f);
     const role = ($f.attr("role") || "") + ($f.attr("class") || "") + ($f.attr("id") || "") + ($f.attr("action") || "");
     if (/search|buscar|login|signin|cart|carrito|woocommerce-ordering/i.test(role) || $f.find("input[type=search]").length) return;
-    forms++;
     const names: string[] = [];
     $f.find("input,textarea,select").each((__, i) => {
       const type = ($(i).attr("type") || i.tagName).toLowerCase();
@@ -103,6 +103,9 @@ export function parsePage(html: string, baseUrl: string): PageParse {
       if (i.tagName === "textarea" || /mensaje|message|consulta|comentario|comment/.test(n)) hasMsg = true;
       if (/tel|phone|movil|móvil|telefono|teléfono/.test(n) || type === "tel") hasPhone = true;
     });
+    // Buscadores internos con nombres de campo propios (q, s, termino, query...): no son formularios de captación.
+    if (names.length > 0 && names.every((n) => /^(q|s|k|term|termino|término|query|search|buscar|busqueda|búsqueda|keyword|keywords|texto)$/.test(n))) { names.forEach((n) => fields.delete(n)); return; }
+    forms++;
     if (names.length > 1 || names.some((n) => !/email|correo|mail/.test(n))) onlyEmailOrSearch = false;
   });
   if (forms === 0) onlyEmailOrSearch = false;
@@ -200,14 +203,34 @@ export async function inspectWebsite(website: string, opts: { pageSpeed?: boolea
     imagesWithoutAlt: 0, imagesTotal: 0, scriptCount: 0, pagesFetched: [], textLength: 0, fetchedAt: new Date().toISOString(),
   };
   let page = await fetchHtml(url);
+  // Si https responde con un estado HTTP (403 anti-bot, 5xx...) el sitio SÍ sirve https: no es un problema de certificado/https.
+  let httpsServed = !("error" in page) || page.httpStatus !== undefined;
   if ("error" in page && url.startsWith("https://")) {
     const http = await fetchHtml(url.replace("https://", "http://"));
     if (!("error" in http)) page = http;
   }
-  if ("error" in page) return { signals: { ...base, error: page.error }, text: "" };
+  // Dominio inexistente o sin conexión: probar la variante con/sin www antes de darlo por caído.
+  if ("error" in page && page.httpStatus === undefined) {
+    const u = new URL(url);
+    const alt = new URL(url); alt.hostname = u.hostname.startsWith("www.") ? u.hostname.slice(4) : `www.${u.hostname}`;
+    const retry = await fetchHtml(alt.toString());
+    if (!("error" in retry)) { page = retry; httpsServed = retry.finalUrl.startsWith("https://"); }
+  }
+  if ("error" in page) return { signals: { ...base, https: httpsServed || base.https && page.httpStatus !== undefined, error: page.error, blockedStatus: page.httpStatus }, text: "" };
 
   const home = parsePage(page.html, page.finalUrl);
-  let signals = { ...base, ...home.signals, reachable: true, status: page.status, finalUrl: page.finalUrl, https: page.finalUrl.startsWith("https://"), loadMs: page.ms, htmlBytes: page.bytes, pagesFetched: [page.finalUrl] };
+  // Páginas intermedias (anti-bot, mantenimiento, dominio aparcado) o contenido casi vacío (web renderizada con JS):
+  // no son la web real, así que no se deben extraer "carencias" de ellas.
+  const INTERSTITIAL = /un momento|just a moment|attention required|verifying you are human|verificando|access denied|acceso denegado|captcha|checking your browser|ddos|403 forbidden|mantenimiento|maintenance|en construcci[oó]n|under construction|coming soon|pr[oó]ximamente|domain (is )?(for sale|parked)|dominio (en venta|aparcado)|suspended|cuenta suspendida/i;
+  const headTxt = `${home.signals.title ?? ""} ${home.signals.h1?.join(" ") ?? ""}`;
+  const challengeRaw = page.html.length < 5000 && /sgcaptcha|captcha|cf-chl|challenge-platform|cf-browser-verification|_Incapsula_|akamai|px-captcha/i.test(page.html);
+  const interstitial = challengeRaw ? "desafío anti-bot (captcha)" : home.text.length < 1500 && INTERSTITIAL.test(headTxt) ? headTxt.trim().slice(0, 80) : null;
+  const tooLittle = home.text.length < 150 && home.internalLinks.length < 3 && home.signals.emails.length === 0 && home.signals.phones.length === 0 && home.signals.forms.count === 0;
+  if (interstitial || tooLittle) {
+    const why = interstitial ? `Página intermedia en lugar de la web real ("${interstitial}"): bloqueo anti-bot, mantenimiento o dominio aparcado.` : `La home devuelve solo ${home.text.length} caracteres de texto: probablemente se renderiza con JavaScript o está protegida, y no se puede analizar su contenido.`;
+    return { signals: { ...base, https: page.finalUrl.startsWith("https://") || httpsServed, status: page.status, finalUrl: page.finalUrl, loadMs: page.ms, error: why, blockedStatus: page.status, title: home.signals.title }, text: "" };
+  }
+  let signals = { ...base, ...home.signals, reachable: true, status: page.status, finalUrl: page.finalUrl, https: page.finalUrl.startsWith("https://") || httpsServed, loadMs: page.ms, htmlBytes: page.bytes, pagesFetched: [page.finalUrl] };
   let text = home.text;
 
   const extras = home.internalLinks.filter((l) => CONTACT_PATH.test(new URL(l).pathname) && l !== page.finalUrl).slice(0, 2);

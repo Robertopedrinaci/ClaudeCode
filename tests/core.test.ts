@@ -121,3 +121,29 @@ describe("pipeline extremo a extremo con web local", () => {
     expect(s.signals.reachable).toBe(false);
   });
 });
+
+describe("páginas intermedias y buscadores", () => {
+  const serve = async (body: string, status = 200) => {
+    const server = http.createServer((_, res) => { res.statusCode = status; res.setHeader("content-type", "text/html"); res.end(body); });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    return { server, url: `http://127.0.0.1:${(server.address() as any).port}/` };
+  };
+  it("no analiza una página anti-bot o de mantenimiento como si fuera la web real", async () => {
+    const { server, url } = await serve(`<html><head><title>Un momento…</title></head><body><p>Verificando</p></body></html>`);
+    const r = await inspectWebsite(url);
+    server.close();
+    expect(r.signals.reachable).toBe(false);
+    expect(r.signals.error).toMatch(/intermedia/);
+  });
+  it("un 403 por https no cuenta como web sin HTTPS", async () => {
+    const { server, url } = await serve("forbidden", 403);
+    const r = await inspectWebsite(url);
+    server.close();
+    expect(r.signals.reachable).toBe(false);
+    expect(r.signals.blockedStatus).toBe(403);
+  });
+  it("ignora buscadores internos como formularios de captación", () => {
+    const p = parsePage(`<html><body><form action="/"><input name="termino"><button>Ir</button></form></body></html>`, "https://x.test/");
+    expect(p.signals.forms.count).toBe(0);
+  });
+});

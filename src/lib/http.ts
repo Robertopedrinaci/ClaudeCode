@@ -16,3 +16,20 @@ export async function fetchWithTimeout(url: string, init: RequestInit & { timeou
     clearTimeout(t);
   }
 }
+
+/** GET/POST con reintentos para servicios públicos con límite de uso (Nominatim/Overpass: 429, 5xx y códigos no estándar del proxy). */
+export async function fetchRetry(url: string, init: RequestInit & { timeoutMs?: number } = {}, tries = 4) {
+  let last: Response | undefined;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetchWithTimeout(url, init);
+      if (res.ok || (res.status < 500 && res.status !== 429)) return res;
+      last = res;
+    } catch (e) {
+      if (i === tries - 1) throw e;
+    }
+    await sleep(1500 * 2 ** i);
+  }
+  if (!last) throw new Error(`No se pudo conectar con ${url}`);
+  return last;
+}
