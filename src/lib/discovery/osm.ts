@@ -1,5 +1,5 @@
 import { config } from "../config";
-import { fetchWithTimeout, sleep } from "../http";
+import { fetchRetry, sleep } from "../http";
 import type { DiscoveredBusiness, DiscoveryProvider, DiscoveryRequest, DiscoveryResult } from "../types";
 
 /** Nicho (palabras clave ES/EN) -> filtros de etiquetas OSM. Si no hay coincidencia se usa búsqueda de texto en Nominatim. */
@@ -74,10 +74,10 @@ export function mapOsmTags(type: string, id: number, tags: OsmTags, lat: number 
 export const osmProvider: DiscoveryProvider = {
   name: "osm",
   async discover(req: DiscoveryRequest): Promise<DiscoveryResult> {
-    const headers = { "User-Agent": config.userAgent, "Accept-Language": "es" };
+    const headers = { "User-Agent": config.userAgent, "Accept-Language": "es", Accept: "application/json" };
     const notes = ["Fuente: OpenStreetMap (sin reseñas ni valoraciones). La cobertura de teléfonos y webs depende de los voluntarios del mapa; configura GOOGLE_PLACES_API_KEY para mayor cobertura."];
     // 1) Geocodificar la ubicación (Nominatim, máx. 1 req/s).
-    const geoRes = await fetchWithTimeout(`${config.nominatimUrl}/search?format=jsonv2&limit=1&q=${encodeURIComponent(req.location)}`, { headers });
+    const geoRes = await fetchRetry(`${config.nominatimUrl}/search?format=jsonv2&limit=1&q=${encodeURIComponent(req.location)}`, { headers });
     if (!geoRes.ok) throw new Error(`Nominatim ${geoRes.status}`);
     const geo = (await geoRes.json()) as Array<{ boundingbox: string[]; display_name: string }>;
     if (!geo.length) throw new Error(`No se pudo localizar la ubicación "${req.location}"`);
@@ -91,10 +91,10 @@ export const osmProvider: DiscoveryProvider = {
       try {
         const bbox = `${south},${west},${north},${east}`;
         const q = `[out:json][timeout:40];(${tags.map((t) => `nwr[${t}](${bbox});`).join("")});out center tags 400;`;
-        const res = await fetchWithTimeout(config.overpassUrl, {
+        const res = await fetchRetry(config.overpassUrl, {
           method: "POST", headers: { ...headers, "Content-Type": "application/x-www-form-urlencoded" },
           body: `data=${encodeURIComponent(q)}`, timeoutMs: 60000,
-        });
+        }, 2);
         if (!res.ok) throw new Error(`Overpass ${res.status}`);
         const data = (await res.json()) as { elements: OverpassEl[] };
         for (const el of data.elements) {
@@ -116,7 +116,7 @@ export const osmProvider: DiscoveryProvider = {
       for (const v of variants) {
         if (data.length >= 40) break;
         const url = `${config.nominatimUrl}/search?format=jsonv2&limit=40&extratags=1&addressdetails=1&bounded=1&viewbox=${west},${north},${east},${south}&q=${encodeURIComponent(v)}`;
-        const res = await fetchWithTimeout(url, { headers });
+        const res = await fetchRetry(url, { headers });
         if (!res.ok) throw new Error(`Nominatim ${res.status}`);
         for (const r of (await res.json()) as typeof data) { const k = `${r.osm_type}${r.osm_id}`; if (!seenIds.has(k)) { seenIds.add(k); data.push(r); } }
         await sleep(1100);
@@ -130,7 +130,13 @@ export const osmProvider: DiscoveryProvider = {
     }
     // Priorizar fichas más completas (web y teléfono), sin duplicar por nombre+posición.
     const seen = new Set<string>();
-    const unique = found.filter((b) => { const k = norm(b.name) + (b.phone ?? ""); if (seen.has(k)) return false; seen.add(k); return true; });
+    const hostOf = (w?: string) => { try { return w ? new URL(w).hostname.replace(/^www\./, "") : ""; } catch { return ""; } };
+    const core = (n: string) => norm(n).replace(/\b(s\.?l\.?p?\.?|s\.?a\.?|s\.?l\.?u\.?|c\.?b\.?)\b/g, "").replace(/[^a-z0-9]/g, "");
+    const unique = found.filter((b) => {
+      const keys = [`n:${core(b.name)}|${b.lat?.toFixed(3)},${b.lng?.toFixed(3)}`, ...(hostOf(b.website) ? [`h:${hostOf(b.website)}`] : [])];
+      if (keys.some((k) => seen.has(k))) return false;
+      keys.forEach((k) => seen.add(k)); return true;
+    });
     unique.sort((a, b) => Number(!!b.website) * 2 + Number(!!b.phone) - (Number(!!a.website) * 2 + Number(!!a.phone)));
     if (unique.length < req.limit) notes.push(`OpenStreetMap devolvió ${unique.length} negocios (se pidieron ${req.limit}).`);
     return { businesses: unique.slice(0, req.limit), provider: "osm", notes };

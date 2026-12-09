@@ -69,6 +69,8 @@ export interface WebsiteSignals {
   reachable: boolean;
   status?: number;
   error?: string;
+  /** Estado HTTP si la web respondió pero bloqueó/rechazó al analizador (403, 429, 5xx...). */
+  blockedStatus?: number;
   https: boolean;
   loadMs?: number;
   htmlBytes?: number;

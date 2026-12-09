@@ -23,9 +23,9 @@ export function detectOpportunities({ company: c, signals: s }: Ctx): Opportunit
 
   if (!c.website) {
     add({
-      type: "sin_web", title: "Sin página web propia identificada", severity: 4, confidence: "media", impact: "alto", service: "optimizacion_web",
+      type: "sin_web", title: "Sin página web propia identificada", severity: 4, confidence: c.source === "google_places" ? "media" : "baja", impact: "alto", service: "optimizacion_web",
       problem: "No se ha identificado una página web del negocio, por lo que depende de directorios y buscadores de mapas para captar clientes.",
-      evidence: [`${src(c)} no devuelve sitio web para "${c.name}".`, ...(c.phone ? [`Único canal de contacto visible: teléfono ${c.phone}.`] : [])],
+      evidence: [`${src(c)} no devuelve sitio web para "${c.name}".`, ...(c.source === "google_places" ? [] : ["OpenStreetMap suele estar incompleto: comprobar manualmente que el negocio realmente no tiene web."]), ...(c.phone ? [`Único canal de contacto visible: teléfono ${c.phone}.`] : [])],
       consequence: "Pierde consultas fuera de horario y no puede capturar ni medir demanda propia.",
       solution: "Web sencilla orientada a conversión con formulario, WhatsApp y reserva online conectados a un CRM.",
     });
@@ -34,7 +34,7 @@ export function detectOpportunities({ company: c, signals: s }: Ctx): Opportunit
   if (s && !s.reachable) {
     add({
       type: "web_inaccesible", title: "La web no pudo cargarse en el análisis", severity: 2, confidence: "baja", impact: "medio", service: "optimizacion_web",
-      problem: "No se pudo descargar la web al analizarla. Puede ser un fallo real o un bloqueo/limitación de red del analizador: verificar manualmente antes de contactar.", evidence: [`URL: ${s.url}`, `Error: ${s.error ?? "desconocido"}`],
+      problem: s.blockedStatus ? `La web respondió con HTTP ${s.blockedStatus} al analizador (probable bloqueo anti-bot): no se pudo analizar su contenido. No implica que esté caída.` : "No se pudo descargar la web al analizarla. Puede ser un fallo real o un bloqueo/limitación de red del analizador: verificar manualmente antes de contactar.", evidence: [`URL: ${s.url}`, `Error: ${s.error ?? "desconocido"}`],
       consequence: "Si el fallo es real para los visitantes, se pierde todo el tráfico que llega a la web.",
       solution: "Revisar hosting/dominio y rediseñar la web con monitorización básica.",
     });
@@ -56,8 +56,8 @@ export function detectOpportunities({ company: c, signals: s }: Ctx): Opportunit
     });
     const slowPS = s.pagespeed?.performance != null && s.pagespeed.performance < 50;
     if ((s.loadMs ?? 0) > 4000 || slowPS) add({
-      type: "web_lenta", title: "Web lenta", severity: 3, confidence: slowPS ? "alta" : "media", impact: "medio", service: "optimizacion_web",
-      problem: "El tiempo de carga observado es alto.",
+      type: "web_lenta", title: "Web lenta", severity: 3, confidence: slowPS ? "alta" : "baja", impact: "medio", service: "optimizacion_web",
+      problem: slowPS ? "PageSpeed móvil indica un rendimiento bajo." : "La descarga del HTML desde el analizador fue lenta (medición puntual desde un servidor, no equivale a la experiencia real del usuario).",
       evidence: [
         ...(s.loadMs ? [`Descarga del HTML: ${(s.loadMs / 1000).toFixed(1)} s (${Math.round((s.htmlBytes ?? 0) / 1024)} KB).`] : []),
         ...(s.pagespeed?.performance != null ? [`PageSpeed móvil: ${s.pagespeed.performance}/100${s.pagespeed.lcpMs ? `, LCP ${(s.pagespeed.lcpMs / 1000).toFixed(1)} s` : ""}.`] : []),
@@ -108,8 +108,10 @@ export function detectOpportunities({ company: c, signals: s }: Ctx): Opportunit
       problem: "No se encontraron botones o enlaces claros de contacto/reserva/presupuesto.", evidence: [`0 CTAs detectados con palabras como contactar, reservar, cita, presupuesto. ${scope}`],
       consequence: "El visitante no sabe cuál es el siguiente paso y abandona.", solution: "CTA principal visible en cabecera y bloques clave.",
     });
-    if (!s.h1?.length || !s.metaDescription || s.textLength < 400) add({
-      type: "propuesta_poco_clara", title: "Propuesta de valor poco clara", severity: 2, confidence: "media", impact: "medio", service: "optimizacion_web",
+    // Un único indicio débil (p. ej. falta de <h1> en webs con maquetador que usan <h2>) no basta: exigir al menos dos.
+    const weakH1 = !s.h1?.length, weakMeta = !s.metaDescription, weakText = s.textLength < 400;
+    if ([weakH1, weakMeta, weakText].filter(Boolean).length >= 2 || weakText) add({
+      type: "propuesta_poco_clara", title: "Propuesta de valor poco clara", severity: 2, confidence: weakText ? "media" : "baja", impact: "medio", service: "optimizacion_web",
       problem: "La home carece de titular principal, descripción o contenido suficiente para entender qué ofrece el negocio.",
       evidence: [`H1: ${s.h1?.[0] ? `"${s.h1[0]}"` : "no encontrado"}.`, `Meta descripción: ${s.metaDescription ? "presente" : "ausente"}.`, `Texto visible: ~${s.textLength} caracteres.`],
       consequence: "Menor conversión y peor posicionamiento local.", solution: "Reescribir la propuesta de valor y estructura de la home.",
