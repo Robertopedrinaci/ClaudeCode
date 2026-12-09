@@ -10,7 +10,7 @@ export default function Dashboard() {
   const { data: s, error, loading } = useApi<Stats>("/api/stats");
   return (
     <>
-      <PageHead title="Panel" sub="Estado del mercado analizado y del pipeline" actions={<Link href="/busquedas" className="btn primary">Nueva búsqueda</Link>} />
+      <PageHead title="Panel" sub="Estado del mercado analizado y del pipeline" actions={<><a href="/api/export/dashboard" className="btn" style={{ marginRight: 8 }}>Exportar HTML</a><Link href="/busquedas" className="btn primary">Nueva búsqueda</Link></>} />
       {error && <ErrorBox error={error} />}
       {loading && !s && <div className="muted">Cargando…</div>}
       {s && s.companies === 0 && <div className="panel"><Empty title="Aún no hay empresas">Lanza una búsqueda (nicho + ubicación) para empezar. <Link className="link" href="/busquedas">Ir a búsquedas</Link></Empty></div>}
