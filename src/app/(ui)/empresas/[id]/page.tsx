@@ -7,6 +7,8 @@ import type { CompanyDetail } from "@/lib/ui/types";
 import { Empty, ErrorBox, PageHead, StageBadge } from "@/components/ui";
 import { fmtDate, host, serviceLabel } from "@/lib/ui/format";
 
+const ASSESS: Record<string, string> = { webQuality: "Calidad web", leadCapture: "Captación de leads", reputation: "Reputación", digitalPresence: "Presencia digital" };
+
 export default function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data: c, error, loading, reload } = useApi<CompanyDetail>(`/api/companies/${id}`);
@@ -29,7 +31,9 @@ export default function CompanyPage({ params }: { params: Promise<{ id: string }
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 320px", gap: 12, alignItems: "start" }}>
         <div className="grid">
           <section className="panel"><header><h2>Resumen del análisis</h2></header>
-            <div className="body">{c.summary ? <p style={{ margin: 0 }}>{c.summary}</p> : <span className="muted">Esta empresa todavía no ha sido analizada.</span>}</div></section>
+            <div className="body">{c.summary ? <p style={{ margin: 0 }}>{c.summary}</p> : <span className="muted">Esta empresa todavía no ha sido analizada.</span>}
+              {c.assessment && Object.keys(c.assessment).length > 0 && <dl className="dl" style={{ marginTop: 10 }}>{Object.entries(c.assessment).map(([k, v]) => <><dt key={k}>{ASSESS[k] ?? k}</dt><dd key={k + "v"}>{typeof v === "string" ? v : (v as { rating?: string; notes?: string }).rating ? `${(v as { rating: string }).rating}. ${(v as { notes?: string }).notes ?? ""}` : JSON.stringify(v)}</dd></>)}</dl>}
+              {c.analysisEngine && <div className="muted" style={{ marginTop: 8 }}>Analizado con {c.analysisEngine === "llm" ? `IA (${c.analysisModel ?? "Claude"})` : "motor de reglas"} · {fmtDate(c.lastAnalyzedAt ?? c.analyzedAt)}</div>}</div></section>
 
           <section className="panel"><header><h2>Oportunidades detectadas ({c.opportunities.length})</h2></header>
             {c.opportunities.length === 0 ? <Empty title="Sin oportunidades">{s ? "El análisis no encontró problemas justificables con la información disponible." : "Ejecuta el análisis para detectarlas."}</Empty> :
@@ -72,7 +76,7 @@ export default function CompanyPage({ params }: { params: Promise<{ id: string }
             {c.missingFields?.length ? <div className="muted" style={{ marginTop: 8 }}>No entregado por la fuente: {c.missingFields.join(", ")}</div> : null}
           </div></section>
           <section className="slot" id="crm"><b>CRM</b><div>Estado, responsable, próxima acción y notas (pendiente de integrar).</div>
-            {c.crm?.stage && <div style={{ marginTop: 6 }}>Actual: <StageBadge stage={c.crm.stage} />{c.analyzedAt ? ` · analizada ${fmtDate(c.analyzedAt)}` : ""}</div>}</section>
+            {c.crm?.stage && <div style={{ marginTop: 6 }}>Actual: <StageBadge stage={c.crm.stage} /></div>}</section>
         </div>
       </div>
     </>

@@ -4,7 +4,7 @@ import type { CrmStage, Service, Confidence, Impact, ScoreResult } from "../type
 export type { CrmStage, Service, Confidence, Impact, ScoreResult };
 
 export interface CompanyRow {
-  id: number;
+  id: string;
   name: string;
   niche?: string | null;
   city?: string | null;
@@ -18,12 +18,13 @@ export interface CompanyRow {
   opportunityCount?: number;
   topService?: Service | null;
   stage: CrmStage;
-  analyzedAt?: string | null;
+  lastAnalyzedAt?: string | null;
+  owner?: string | null; nextAction?: string | null; followUpDate?: string | null;
 }
 export interface CompanyList { items: CompanyRow[]; total: number; page: number; pageSize: number }
 
 export interface OpportunityView {
-  id: number; type: string; title: string; problem: string; evidence: string[]; consequence: string;
+  id: string; type: string; title: string; problem: string; evidence: string[]; consequence: string;
   solution: string; service: Service; impact: Impact; severity: number; confidence: Confidence;
 }
 export interface CompanyDetail extends CompanyRow {
@@ -32,6 +33,8 @@ export interface CompanyDetail extends CompanyRow {
   source?: string; sourceUrl?: string | null;
   missingFields?: string[];
   summary?: string | null;
+  assessment?: Record<string, unknown> | null;
+  analysisEngine?: string | null; analysisModel?: string | null; analyzedAt?: string | null;
   signals?: Record<string, unknown> | null;
   opportunities: OpportunityView[];
   scoreResult?: ScoreResult | null;
@@ -43,11 +46,11 @@ export interface CompanyDetail extends CompanyRow {
 
 export interface Stats {
   companies: number; analyzed: number; priority: number;
-  scoreDistribution: { bucket: string; count: number }[];
+  scoreDistribution: { bucket: string; from?: number; count: number }[];
   topProblems: { type: string; label?: string; count: number }[];
-  topServices: { service: Service; count: number }[];
+  topServices: { service: Service; count: number; avgSeverity?: number }[];
   pipeline: { stage: CrmStage; count: number }[];
-  recent: { at: string; text: string; companyId?: number }[];
+  recent: { at: string; text: string; companyId?: string }[];
 }
-export interface SearchRow { id: number; niche: string; location: string; limit: number; status: string; found?: number; analyzed?: number; createdAt: string; error?: string | null; notes?: string[] }
-export interface ApiStatus { providers?: Record<string, { configured: boolean; envVar?: string; note?: string }>; [k: string]: unknown }
+export interface SearchRow { id: string; niche: string; location: string; requestedCount: number; provider?: string | null; status: string; found?: number; analyzed?: number; createdAt: string; error?: string | null; notes?: string[] }
+export interface ApiStatus { providers?: Record<string, { configured: boolean; envVar?: string | null }>; activeDiscoveryProvider?: string; analysisEngine?: string }

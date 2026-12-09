@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useApi } from "@/lib/ui/hooks";
-import type { CompanyList } from "@/lib/ui/types";
+import type { CompanyList, Stats } from "@/lib/ui/types";
 import { Empty, ErrorBox, PageHead, Score, StageBadge } from "@/components/ui";
 import { host, serviceLabel } from "@/lib/ui/format";
 import { CRM_STAGES, CRM_STAGE_LABELS, SERVICES, SERVICE_LABELS } from "@/lib/types";
 
 const empty = { q: "", niche: "", location: "", minScore: "", minOpportunities: "", problem: "", service: "", stage: "", minRating: "", minReviews: "" };
-const COLS: [string, string, boolean?][] = [["name", "Empresa"], ["location", "Ubicación"], ["score", "Puntuación"], ["opportunities", "Oport."], ["service", "Servicio principal"], ["rating", "Valoración"], ["reviews", "Reseñas"], ["stage", "Estado"]];
+const SORTABLE = new Set(["name", "score", "opportunities", "rating", "reviews"]);
+const COLS: [string, string][] = [["name", "Empresa"], ["location", "Ubicación"], ["score", "Puntuación"], ["opportunities", "Oport."], ["service", "Servicio principal"], ["rating", "Valoración"], ["reviews", "Reseñas"], ["stage", "Estado"]];
 
 export default function Companies() {
   const [f, setF] = useState(empty);
@@ -16,6 +17,7 @@ export default function Companies() {
   const [page, setPage] = useState(1);
   const qs = new URLSearchParams({ sort, order, page: String(page), pageSize: "25" });
   Object.entries(f).forEach(([k, v]) => v && qs.set(k, v));
+  const stats = useApi<Stats>("/api/stats");
   const { data, error, loading } = useApi<CompanyList>(`/api/companies?${qs}`);
   const set = (k: keyof typeof empty) => (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setPage(1); };
   const th = (k: string) => { if (sort === k) setOrder(order === "asc" ? "desc" : "asc"); else { setSort(k); setOrder("desc"); } };
@@ -30,7 +32,7 @@ export default function Companies() {
           <L t="Nombre"><input value={f.q} onChange={set("q")} placeholder="Buscar…" /></L>
           <L t="Nicho"><input value={f.niche} onChange={set("niche")} /></L>
           <L t="Ubicación"><input value={f.location} onChange={set("location")} /></L>
-          <L t="Problema detectado"><input value={f.problem} onChange={set("problem")} placeholder="ej. whatsapp" /></L>
+          <L t="Problema detectado"><select value={f.problem} onChange={set("problem")}><option value="">Todos</option>{(stats.data?.topProblems ?? []).map((p) => <option key={p.type} value={p.type}>{p.label ?? p.type}</option>)}</select></L>
           <L t="Servicio recomendado"><select value={f.service} onChange={set("service")}><option value="">Todos</option>{SERVICES.map((s) => <option key={s} value={s}>{SERVICE_LABELS[s]}</option>)}</select></L>
           <L t="Estado CRM"><select value={f.stage} onChange={set("stage")}><option value="">Todos</option>{CRM_STAGES.map((s) => <option key={s} value={s}>{CRM_STAGE_LABELS[s]}</option>)}</select></L>
           <L t="Puntuación mín."><input type="number" min={0} max={100} value={f.minScore} onChange={set("minScore")} /></L>
@@ -43,7 +45,7 @@ export default function Companies() {
           active ? <Empty title="Ningún resultado con estos filtros" /> : <Empty title="Aún no hay empresas">Lanza una búsqueda para encontrar negocios reales. <Link className="link" href="/busquedas">Nueva búsqueda</Link></Empty>
         ) : data && (
           <table className="t">
-            <thead><tr>{COLS.map(([k, l]) => <th key={k} className={`sortable ${k === "score" || k === "opportunities" || k === "rating" || k === "reviews" ? "" : ""}`} onClick={() => th(k)}>{l}{sort === k ? (order === "asc" ? " ↑" : " ↓") : ""}</th>)}</tr></thead>
+            <thead><tr>{COLS.map(([k, l]) => <th key={k} className={SORTABLE.has(k) ? "sortable" : ""} onClick={SORTABLE.has(k) ? () => th(k) : undefined}>{l}{sort === k ? (order === "asc" ? " ↑" : " ↓") : ""}</th>)}</tr></thead>
             <tbody>{data.items.map((c) => (
               <tr key={c.id}>
                 <td><Link className="cell-title" href={`/empresas/${c.id}`}>{c.name}</Link><div className="muted">{host(c.website) || "Sin web"}</div></td>
