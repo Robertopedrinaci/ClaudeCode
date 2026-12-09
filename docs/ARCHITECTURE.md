@@ -33,6 +33,10 @@ Estados CRM: `nueva, analizada, prioritaria, contactada, respondio, reunion, pro
 | `POST /api/companies/:id/analyze` | re-analiza (síncrono, 3-40 s) |
 | `GET/POST /api/companies/:id/messages` `{channel(email|linkedin|whatsapp), subject?, body, opportunityIds?, engine?}` | persistencia de mensajes |
 | `GET/POST /api/companies/:id/reports` `{title, content, analysisId?, filePath?}` | persistencia de informes |
+| `POST /api/companies/:id/messages/generate` `{channels?, opportunityIds?}` | Genera y guarda mensajes (email/LinkedIn/WhatsApp) desde las evidencias del análisis. Con `ANTHROPIC_API_KEY` usa Claude (se rechazan cifras ausentes de los datos); si no, plantillas por tipo de oportunidad. `engine` = `llm:<modelo>` o `rules` (+`+editado`). 409 si no está analizada. Respuesta `{items, engine, warning}` |
+| `PATCH/DELETE /api/messages/:id` | Editar (`subject?`, `body?`) o borrar un mensaje |
+| `POST /api/companies/:id/reports/generate` | Crea y guarda un informe estructurado (`src/lib/report/build.ts`, solo datos del análisis, sin cifras nuevas) |
+| `GET/DELETE /api/reports/:id` · `GET /api/reports/:id/pdf` | Informe guardado · PDF A4 renderizado con pdfkit desde el contenido guardado |
 | `GET /api/stats` | `{companies,analyzed,priority(score≥60),searches,scoreDistribution[{bucket,from,count}],topProblems[{type,label,count}],topServices[{service,count,avgSeverity}],pipeline[{stage,count}],topProspects,followUpsDue,recent[{at,text,companyId,type}]}` |
 | `GET /api/activity?limit=` | actividad reciente |
 
@@ -52,3 +56,7 @@ Elemento de lista de empresa: `id,name,niche,category,city,address,phone,email,w
 
 ## Pendiente / extensiones
 Mensajes personalizados, informe PDF y CRM avanzado (otros hilos) sobre `messages`/`reports`. Hunter (emails) no implementado. Para Postgres: sustituir `db/client.ts` y SQL de `repo.ts` (único módulo con SQL).
+
+
+## Mensajes, informe y CRM
+Variables: `OUTREACH_SENDER_NAME`, `OUTREACH_SENDER_COMPANY` (firma de mensajes e informe; sin ellas el mensaje lleva `[Tu nombre]`). Se descarta `sin_https` como gancho de mensaje por posibles falsos positivos con webs que bloquean al analizador. UI: `src/components/workflow/*` en la ficha de empresa. El CRM usa `PATCH /api/companies/:id/crm` y notas.

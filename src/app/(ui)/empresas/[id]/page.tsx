@@ -5,6 +5,9 @@ import { api } from "@/lib/ui/api";
 import { useApi } from "@/lib/ui/hooks";
 import type { CompanyDetail } from "@/lib/ui/types";
 import { Empty, ErrorBox, PageHead, StageBadge } from "@/components/ui";
+import { CrmPanel, type CrmData } from "@/components/workflow/CrmPanel";
+import { MessagesPanel, type MessageView } from "@/components/workflow/MessagesPanel";
+import { ReportPanel, type ReportView } from "@/components/workflow/ReportPanel";
 import { fmtDate, host, serviceLabel } from "@/lib/ui/format";
 
 const ASSESS: Record<string, string> = { webQuality: "Calidad web", leadCapture: "Captación de leads", reputation: "Reputación", digitalPresence: "Presencia digital" };
@@ -55,8 +58,8 @@ export default function CompanyPage({ params }: { params: Promise<{ id: string }
           </section>
 
           {/* Huecos para el hilo de mensajes / informe / CRM */}
-          <section className="slot" id="mensajes"><b>Mensajes de contacto</b><div>Email, LinkedIn y WhatsApp personalizados (pendiente de integrar).</div></section>
-          <section className="slot" id="informe"><b>Informe comercial</b><div>Informe PDF para el cliente (pendiente de integrar).</div></section>
+          <MessagesPanel companyId={id} messages={(c.messages ?? []) as MessageView[]} analyzed={!!c.summary} onChange={reload} />
+          <ReportPanel companyId={id} reports={(c.reports ?? []) as ReportView[]} analyzed={!!c.summary} onChange={reload} />
         </div>
 
         <div className="grid">
@@ -75,8 +78,7 @@ export default function CompanyPage({ params }: { params: Promise<{ id: string }
             </dl>
             {c.missingFields?.length ? <div className="muted" style={{ marginTop: 8 }}>No entregado por la fuente: {c.missingFields.join(", ")}</div> : null}
           </div></section>
-          <section className="slot" id="crm"><b>CRM</b><div>Estado, responsable, próxima acción y notas (pendiente de integrar).</div>
-            {c.crm?.stage && <div style={{ marginTop: 6 }}>Actual: <StageBadge stage={c.crm.stage} /></div>}</section>
+          <CrmPanel companyId={id} onChange={reload} data={{ stage: c.stage, owner: c.owner ?? null, nextAction: c.nextAction ?? null, followUpDate: c.followUpDate ?? null, notes: (c.notes ?? []) as unknown as CrmData["notes"] }} />
         </div>
       </div>
     </>

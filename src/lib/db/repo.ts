@@ -328,3 +328,22 @@ export function dashboardStats() {
     recentActivity: listActivity(15),
   };
 }
+
+/* ---- Mensajes/informes: edición y lectura puntual (hilo mensajes+informe+CRM) ---- */
+
+export function updateMessage(id: string, patch: { subject?: string | null; body?: string }) {
+  const db = getDb();
+  const cur = db.prepare(`SELECT * FROM messages WHERE id=?`).get(id) as any;
+  if (!cur) return false;
+  db.prepare(`UPDATE messages SET subject=?, body=?, engine=? WHERE id=?`).run(
+    patch.subject !== undefined ? patch.subject : cur.subject, patch.body ?? cur.body,
+    patch.body !== undefined && patch.body !== cur.body && cur.engine && !String(cur.engine).endsWith("+editado") ? `${cur.engine}+editado` : cur.engine, id);
+  return true;
+}
+export const deleteMessage = (id: string) => getDb().prepare(`DELETE FROM messages WHERE id=?`).run(id).changes > 0;
+
+export function getReport(id: string) {
+  const r = getDb().prepare(`SELECT * FROM reports WHERE id=?`).get(id) as any;
+  return r ? { id: r.id as string, companyId: r.company_id as string, analysisId: r.analysis_id as string | null, title: r.title as string, content: json<any>(r.content, {}), filePath: r.file_path as string | null, createdAt: r.created_at as string } : null;
+}
+export const deleteReport = (id: string) => getDb().prepare(`DELETE FROM reports WHERE id=?`).run(id).changes > 0;
