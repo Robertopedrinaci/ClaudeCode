@@ -22,7 +22,7 @@ export default function Dashboard() {
             <Kpi l="Oportunidades prioritarias" v={s.priority} />
             <Kpi l="En pipeline activo" v={s.pipeline.filter((p) => !["nueva", "analizada", "ganada", "perdida"].includes(p.stage)).reduce((a, p) => a + p.count, 0)} />
           </div>
-          <div className="grid g2" style={{ marginBottom: 12 }}>
+          <div className="grid g2 top" style={{ marginBottom: 12 }}>
             <section className="panel"><header><h2>Distribución de puntuaciones</h2></header><div className="body">
               <Bars rows={s.scoreDistribution.map((d) => ({ label: d.bucket, value: d.count }))} empty="Sin empresas analizadas." /></div></section>
             <section className="panel"><header><h2>Estado del pipeline</h2></header><div className="body">
