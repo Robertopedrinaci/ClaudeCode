@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { use, useState } from "react";
+import { Fragment, use, useState } from "react";
 import { api } from "@/lib/ui/api";
 import { useApi } from "@/lib/ui/hooks";
 import type { CompanyDetail } from "@/lib/ui/types";
@@ -32,7 +32,7 @@ export default function CompanyPage({ params }: { params: Promise<{ id: string }
         <div className="grid">
           <section className="panel"><header><h2>Resumen del análisis</h2></header>
             <div className="body">{c.summary ? <p style={{ margin: 0 }}>{c.summary}</p> : <span className="muted">Esta empresa todavía no ha sido analizada.</span>}
-              {c.assessment && Object.keys(c.assessment).length > 0 && <dl className="dl" style={{ marginTop: 10 }}>{Object.entries(c.assessment).map(([k, v]) => <><dt key={k}>{ASSESS[k] ?? k}</dt><dd key={k + "v"}>{typeof v === "string" ? v : (v as { rating?: string; notes?: string }).rating ? `${(v as { rating: string }).rating}. ${(v as { notes?: string }).notes ?? ""}` : JSON.stringify(v)}</dd></>)}</dl>}
+              {c.assessment && Object.keys(c.assessment).length > 0 && <dl className="dl" style={{ marginTop: 10 }}>{Object.entries(c.assessment).map(([k, v]) => <Fragment key={k}><dt>{ASSESS[k] ?? k}</dt><dd>{typeof v === "string" ? v : (v as { rating?: string; notes?: string }).rating ? `${(v as { rating: string }).rating}. ${(v as { notes?: string }).notes ?? ""}` : JSON.stringify(v)}</dd></Fragment>)}</dl>}
               {c.analysisEngine && <div className="muted" style={{ marginTop: 8 }}>Analizado con {c.analysisEngine === "llm" ? `IA (${c.analysisModel ?? "Claude"})` : "motor de reglas"} · {fmtDate(c.lastAnalyzedAt ?? c.analyzedAt)}</div>}</div></section>
 
           <section className="panel"><header><h2>Oportunidades detectadas ({c.opportunities.length})</h2></header>
